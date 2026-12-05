@@ -1,0 +1,140 @@
+name: Test installed artifacts
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - id: matrix
+        name: Select supported OS boundaries
+        run: python -c "import json,os; data=json.load(open('qa/platforms.json')); open(os.environ['GITHUB_OUTPUT'],'a').write('matrix='+json.dumps({'include':data})+'\n')"
+      - uses: actions/cache@v4
+        with:
+          path: .qa/cache
+          key: qa-assets-v1-${{ hashFiles('qa/assets.json', 'qa/prepare_assets.py') }}
+      - run: python -m pip install numpy==2.1.3 mne==1.11.0 edfio==0.4.3
+      - name: Fetch and verify pinned public recordings and models
+        run: python qa/prepare_assets.py --cache .qa/cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-inputs
+          path: |
+            .qa/cache/models
+            .qa/cache/fixtures
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  test:
+    needs: fixtures
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.fixtures.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      QA_VERSION: ${{ inputs.version }}
+      QA_ID: ${{ matrix.id }}
+      QA_NAME: ${{ matrix.name }}
+      QA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.architecture }}
+          cache: pip
+          cache-dependency-path: |
+            qa/requirements.txt
+            setup.py
+      - name: Initialize explicit not-run results
+        run: python qa/run_suite.py --bootstrap --cache .qa/cache --output ".qa/results/$QA_ID/package" --id "$QA_ID" --name "$QA_NAME" --version "$QA_VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          name: qa-inputs
+          path: .qa/cache
+      - uses: actions/download-artifact@v4
+        with:
+          name: nidra-python-distributions
+          path: .qa/dist
+      - name: Verify the shared inputs
+        run: python qa/prepare_assets.py --verify-only --cache .qa/cache
+      - name: Install the built wheel and its declared dependencies
+        run: python -m pip install -r qa/requirements.txt .qa/dist/*.whl
+      - name: Install browser test runtime
+        run: python -m playwright install --with-deps chromium
+      - name: Test installed Python package through the real GUI
+        continue-on-error: true
+        run: python qa/run_suite.py --cache .qa/cache --output ".qa/results/$QA_ID/package" --id "$QA_ID" --name "$QA_NAME" --version "$QA_VERSION"
+      - uses: actions/download-artifact@v4
+        if: startsWith(matrix.id, 'windows-')
+        with:
+          name: nidra-windows-installer
+          path: .qa/installer
+      - name: Test the actual Windows extractor and frozen application
+        if: startsWith(matrix.id, 'windows-')
+        continue-on-error: true
+        run: python qa/run_suite.py --cache .qa/cache --output ".qa/results/$QA_ID/installer" --id "$QA_ID" --name "$QA_NAME" --version "$QA_VERSION" --installer .qa/installer/NIDRA_installer.exe
+      - name: Enforce required case results
+        if: always() && steps.python.outcome == 'success'
+        run: |
+          extra=()
+          if [[ "$RUNNER_OS" == Windows ]]; then extra+=(--windows); fi
+          python qa/assert_results.py --root ".qa/results/$QA_ID" "${extra[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-results-${{ matrix.id }}
+          path: .qa/results
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
+
+  report:
+    needs: [fixtures, test]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    env:
+      QA_VERSION: ${{ inputs.version }}
+      QA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: qa-results-*
+          merge-multiple: true
+          path: .qa/results
+      - name: Generate the concise report, including failed/missing jobs
+        run: python qa/render_report.py --inputs .qa/results --output .qa/site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-report
+          path: .qa/site
+          retention-days: 7
+          overwrite: true

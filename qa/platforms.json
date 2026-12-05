@@ -1,0 +1,9 @@
+[
+  {"id":"ubuntu-oldest","runner":"ubuntu-22.04","name":"Ubuntu 22.04 · x64","architecture":"x64"},
+  {"id":"ubuntu-newest","runner":"ubuntu-26.04","name":"Ubuntu 26.04 · x64","architecture":"x64"},
+  {"id":"macos-oldest","runner":"macos-15-intel","name":"macOS 15 · Intel","architecture":"x64"},
+  {"id":"macos-newest","runner":"macos-26","name":"macOS 26 · Apple Silicon","architecture":"arm64"},
+  {"id":"windows-server-oldest","runner":"windows-2022","name":"Windows Server 2022 · x64","architecture":"x64"},
+  {"id":"windows-server-newest","runner":"windows-2025","name":"Windows Server 2025 · x64","architecture":"x64"},
+  {"id":"windows-11","runner":"windows-11-arm","name":"Windows 11 ARM64 · x64 emulation","architecture":"x64"}
+]

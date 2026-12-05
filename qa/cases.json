@@ -1,0 +1,9 @@
+[
+  {"id":"psg","name":"PSG full night","type":"psg","model":"u-sleep-nsrr-2024","input":"psg/ST7011J0-PSG.edf","truth":"psg/ST7011JP-Hypnogram.edf"},
+  {"id":"psg-eeg","name":"PSG EEG-only fallback","type":"psg","model":"u-sleep-nsrr-2024","input":"psg/ST7011J0-PSG.edf","channels":["EEG Fpz-Cz"],"truth":"psg/ST7011JP-Hypnogram.edf"},
+  {"id":"ez6","name":"Forehead ez6 full night","type":"forehead","model":"ez6","input":"forehead/EEG_L.edf"},
+  {"id":"ez6moe","name":"Forehead ez6moe full night","type":"forehead","model":"ez6moe","input":"forehead/EEG_L.edf"},
+  {"id":"short","name":"Forehead 50 epochs","type":"forehead","model":"ez6moe","input":"forehead-50.edf","short_reference_fix":true},
+  {"id":"boundary","name":"Forehead 100 epochs","type":"forehead","model":"ez6","input":"forehead-100.edf"},
+  {"id":"tail","name":"Forehead 101 epochs","type":"forehead","model":"ez6moe","input":"forehead-101.edf"}
+]

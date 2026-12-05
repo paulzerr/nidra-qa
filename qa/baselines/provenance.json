@@ -1,0 +1,136 @@
+{
+  "reference": {
+    "url": "https://files.pythonhosted.org/packages/11/c8/aa0bc0d36a29903c495d1fbbbdd12398c3e4e303baa0e9a3970a80318ae2/nidra-0.2.3-py3-none-any.whl",
+    "sha256": "aa413b41718215e60420af6b88486748c1cfa8159fc34f5e04a805f01319644e"
+  },
+  "cases": {
+    "psg": {
+      "epochs": 1196,
+      "sha256": "601926f6ecda2453b2c04e2725f9f80fe2810b68f65cf8b867c0f676c3433e63",
+      "input_sha256": "6f14ca2c42184c5114e2d220d91c4f0d7bc627fb53f6760c4c9997272cf4319b",
+      "short_reference_fix": false,
+      "human": {
+        "epochs": 1092,
+        "accuracy": 0.7307692307692307,
+        "kappa": 0.6221937961963779,
+        "macro_f1": 0.6517396282112531,
+        "confusion_matrix": [
+          [
+            203,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            90,
+            9,
+            0,
+            0,
+            2
+          ],
+          [
+            71,
+            49,
+            388,
+            15,
+            6
+          ],
+          [
+            0,
+            1,
+            50,
+            83,
+            2
+          ],
+          [
+            5,
+            0,
+            2,
+            0,
+            115
+          ]
+        ]
+      }
+    },
+    "psg-eeg": {
+      "epochs": 1196,
+      "sha256": "4f81ed54708343e494d1ca4c1b1960a77edaf01a46d01070aab18d69c4a0dbc5",
+      "input_sha256": "6f14ca2c42184c5114e2d220d91c4f0d7bc627fb53f6760c4c9997272cf4319b",
+      "short_reference_fix": false,
+      "human": {
+        "epochs": 1092,
+        "accuracy": 0.760989010989011,
+        "kappa": 0.6559687512070763,
+        "macro_f1": 0.6729117730472448,
+        "confusion_matrix": [
+          [
+            195,
+            0,
+            7,
+            0,
+            2
+          ],
+          [
+            85,
+            12,
+            2,
+            0,
+            2
+          ],
+          [
+            64,
+            17,
+            428,
+            16,
+            4
+          ],
+          [
+            0,
+            0,
+            52,
+            84,
+            0
+          ],
+          [
+            4,
+            0,
+            6,
+            0,
+            112
+          ]
+        ]
+      }
+    },
+    "ez6": {
+      "epochs": 802,
+      "sha256": "09748790cfc5d6fc6789f3fcbad6125d1ff988b65dd4b083b41556823f7762b7",
+      "input_sha256": "4a3a949d5fd493f32ec6db517dc2d5cf77e4bf3748b6d24e706497df24cbf892",
+      "short_reference_fix": false
+    },
+    "ez6moe": {
+      "epochs": 802,
+      "sha256": "29a4d84781e46bd6f58293f966a831b4fee6980b0444cedf1da3fda9a2854e7b",
+      "input_sha256": "4a3a949d5fd493f32ec6db517dc2d5cf77e4bf3748b6d24e706497df24cbf892",
+      "short_reference_fix": false
+    },
+    "short": {
+      "epochs": 50,
+      "sha256": "67a253c87652db655514804c2b369c4f63d2c91077611e6d61f4ff817e726187",
+      "input_sha256": "da6504281f115508f8b302295647bc759ae380e81b80e2c99775a9295e8ae445",
+      "short_reference_fix": true
+    },
+    "boundary": {
+      "epochs": 100,
+      "sha256": "3251aa0725375d5274ae6b149b172253316a68d2c9b59e823f7b4fa8e349165e",
+      "input_sha256": "07830b5b7656552f455734e35203a1be8b65fa6103230cb56b570b3e5fcf8943",
+      "short_reference_fix": false
+    },
+    "tail": {
+      "epochs": 101,
+      "sha256": "ce7be048a662f4259aa364716234acf3fb62c7a1ea0c454772a9957b6faa1e6e",
+      "input_sha256": "f49f69a87694eba8d3c4b54a66fc31768fb2fe148cdba3da7f7937f8d00cfaca",
+      "short_reference_fix": false
+    }
+  }
+}

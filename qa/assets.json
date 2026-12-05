@@ -1,0 +1,14 @@
+{
+  "model_revision":"f6599b13b8a3a68f4e19aa99bfbfbca262493d88",
+  "assets":[
+    {"path":"models/ez6.onnx","sha256":"1206795d4d8f739b4e5a99fd88186cdff81cbde5c6bd91298cce14a79d05be55","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/ez6.onnx"},
+    {"path":"models/ez6moe.onnx","sha256":"22768fa4d77dad47626503c849b06e7a47bd72e6008c124a7ac85e66bcc9573c","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/ez6moe.onnx"},
+    {"path":"models/u-sleep-nsrr-2024.onnx","sha256":"0e9241267fada6e308f83dd96c4cebd80412028e4bb5ff67cfe7272b77c9d7bb","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/u-sleep-nsrr-2024.onnx"},
+    {"path":"models/u-sleep-nsrr-2024_eeg.onnx","sha256":"5574226e85f626b62d11823871e30d15e33569a08cccd4ee10341fbb79f92141","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/u-sleep-nsrr-2024_eeg.onnx"},
+    {"path":"fixtures/forehead/EEG_L.edf","sha256":"4a3a949d5fd493f32ec6db517dc2d5cf77e4bf3748b6d24e706497df24cbf892","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/EEG_L.edf"},
+    {"path":"fixtures/forehead/EEG_R.edf","sha256":"557b9f5b49ec92103ff1e424e1f59ee6479e726c637181267c521e6c85d84957","url":"https://huggingface.co/pzerr/NIDRA_models/resolve/f6599b13b8a3a68f4e19aa99bfbfbca262493d88/EEG_R.edf"},
+    {"path":"fixtures/psg/ST7011J0-PSG.edf","sha256":"6f14ca2c42184c5114e2d220d91c4f0d7bc627fb53f6760c4c9997272cf4319b","url":"https://physionet.org/files/sleep-edfx/1.0.0/sleep-telemetry/ST7011J0-PSG.edf"},
+    {"path":"fixtures/psg/ST7011JP-Hypnogram.edf","sha256":"e4c8dcc87611e3daa559f633b43d51b47e0ba6ad1f246fc9af3327e4e4e885a8","url":"https://physionet.org/files/sleep-edfx/1.0.0/sleep-telemetry/ST7011JP-Hypnogram.edf"}
+  ],
+  "reference_wheel":{"url":"https://files.pythonhosted.org/packages/11/c8/aa0bc0d36a29903c495d1fbbbdd12398c3e4e303baa0e9a3970a80318ae2/nidra-0.2.3-py3-none-any.whl","sha256":"aa413b41718215e60420af6b88486748c1cfa8159fc34f5e04a805f01319644e"}
+}

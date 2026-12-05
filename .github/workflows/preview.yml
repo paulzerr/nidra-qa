@@ -1,0 +1,86 @@
+name: NIDRA Private QA
+run-name: Private QA · ${{ github.ref_name }}
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [README.md]
+  workflow_dispatch:
+    inputs:
+      base_version:
+        description: 'Optional target version (e.g. 0.2.5); defaults to pyproject.toml'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Choose unique preview version
+        id: version
+        env:
+          PREVIEW_BASE_VERSION: ${{ inputs.base_version }}
+        run: |
+          version=$(python tools/release_version.py preview)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### NIDRA preview $version" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the Windows installer and Python packages from this run’s artifacts after the build completes.' >> "$GITHUB_STEP_SUMMARY"
+
+  installer:
+    needs: version
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  package:
+    needs: version
+    uses: ./.github/workflows/python-package.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  qa:
+    needs: [version, installer, package]
+    if: always() && !cancelled() && needs.version.result == 'success'
+    uses: ./.github/workflows/qa.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish-report:
+    name: Update private report
+    needs: qa
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: private-qa-report
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: qa-report
+          path: .qa/site
+      - name: Save prior report and exact update, then publish privately
+        env:
+          REPORT_RUN_ID: ${{ github.run_id }}
+        run: python qa/publish_report.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-publication-audit
+          path: .qa/publish-audit
+          include-hidden-files: true
+          retention-days: 7

@@ -1,0 +1,6 @@
+{
+  "upstream": "https://github.com/paulzerr/nidra",
+  "base_commit": "7b5f44145e0154d3492b4b11e6f3163419ca6696",
+  "candidate": "Local v0.2.4 preparation plus installed-artifact QA; public upstream unchanged",
+  "repository_role": "Private candidate snapshot. Push candidate changes here to test; no package registry publication."
+}
