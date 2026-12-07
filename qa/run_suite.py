@@ -22,7 +22,9 @@ CASES = json.loads((HERE / 'cases.json').read_text())
 
 def initial(args):
     return {'platform': args.id, 'name': args.name, 'engine': 'installer' if args.installer else 'package',
-            'version': args.version, 'commit': os.environ.get('GITHUB_SHA', ''),
+            'version': args.version, 'commit': os.environ.get('QA_SOURCE_SHA') or os.environ.get('GITHUB_SHA', ''),
+            'qa_commit': os.environ.get('GITHUB_SHA', ''),
+            'source_repository': os.environ.get('QA_SOURCE_REPOSITORY', ''),
             'os': platform.platform(), 'python': sys.version, 'cases': {},
             'run_url': os.environ.get('QA_RUN_URL', ''),
             'install': {'status': 'not-run', 'reason': 'Setup did not complete'}}
@@ -119,6 +121,11 @@ def test_case(page, case, cache, output, timeout):
     assert '1 of 1 recording(s) processed successfully.' in log, log[-3000:]
     metrics, plot = verify_case(case, output, cache)
     page.wait_for_function("text => document.querySelector('#console').innerText.includes(text) && document.querySelector('#run-btn').dataset.isRunning !== 'true'", arg=str(output))
+    from peer_checks import START, compare_logs
+    displayed = page.locator('#console').inner_text()
+    displayed = displayed[displayed.rfind(START):] if START in displayed else displayed
+    comparison = compare_logs(log, displayed, case)
+    assert comparison['status'] == 'pass', 'Displayed console differs from backend: ' + str(comparison)
     return metrics, plot
 
 
@@ -205,6 +212,18 @@ def run(args):
                     row['reason'] = f'{type(error).__name__}: {error}'[-3000:]
                     (args.output / (case['id'] + '-error.log')).write_text(traceback.format_exc(), encoding='utf-8')
                 finally:
+                    # Preserve evidence before deleting the temporary output folder,
+                    # including failed cases: peer comparisons need actual CSVs.
+                    if work.exists():
+                        csv_dir = args.output / 'outputs' / case['id']
+                        csv_dir.mkdir(parents=True, exist_ok=True)
+                        for file in work.glob('*.csv'):
+                            shutil.copyfile(file, csv_dir / file.name)
+                    with contextlib.suppress(Exception):
+                        from peer_checks import START
+                        displayed = page.locator('#console').inner_text()
+                        displayed = displayed[displayed.rfind(START):] if START in displayed else displayed
+                        (args.output / (case['id'] + '-console.txt')).write_text(displayed, encoding='utf-8')
                     target = args.output / 'screenshots' / (case['id'] + '-gui.png')
                     target.parent.mkdir(exist_ok=True)
                     with contextlib.suppress(Exception):
