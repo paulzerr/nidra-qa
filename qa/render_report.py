@@ -78,7 +78,7 @@ def build(inputs, output, platforms=None):
             galleries.append(f'<details id="{identity}"><summary>{escape(target["name"])} · {engine} · screenshots / details</summary>{reason}<div class="gallery">' + ''.join(images) + '</div></details>')
     metadata = next(iter(all_results.values()), ({}, None))[0]
     version = escape(metadata.get('version', os.environ.get('QA_VERSION', 'unknown')))
-    commit = escape(metadata.get('commit', os.environ.get('GITHUB_SHA', ''))[:8])
+    commit = escape(metadata.get('commit', os.environ.get('QA_SOURCE_SHA', os.environ.get('GITHUB_SHA', '')))[:8])
     date = datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %Y %H:%M UTC')
     run_url = escape(os.environ.get('QA_RUN_URL', metadata.get('run_url', '')), quote=True)
     heading = f'{version} · {commit} · {date}'
@@ -98,6 +98,30 @@ def build(inputs, output, platforms=None):
     if markdown_failures:
         markdown += '\n<details><summary>Failures</summary>\n\n' + '\n'.join(markdown_failures) + '\n\n</details>\n'
     (output / 'README.md').write_text(markdown, encoding='utf-8')
+    # Run after copying screenshots so the peer checker uses the same published
+    # images. Always publish diagnostics, even if a peer is missing or failed.
+    if __package__:
+        from .compare_peers import build as compare_peers, markdown_table, html_table
+    else:
+        from compare_peers import build as compare_peers, markdown_table, html_table
+    peer = compare_peers(Path(inputs), latest / 'screenshots', latest / 'peers', platforms)
+    label = '🟢 Passed' if peer['complete_and_passed'] else '🔴 Failed or incomplete'
+    markdown += '\n## Cross-platform checks\n\n' + label + '\n\n' + markdown_table(peer)
+    markdown += '\n[Pair details and normalized logs](latest/peers/README.md) · [Retained evidence](latest/evidence)\n'
+    (output / 'README.md').write_text(markdown, encoding='utf-8')
+    peer_html = '<h2>Cross-platform checks</h2><p>' + escape(label) + '</p><div class="scroll">' + html_table(peer) + '</div><p><a href="peers/index.html">Pair details and logs</a></p>'
+    document = document.replace('</html>', peer_html + '</html>')
+    document = document.replace('td.not-run{', 'td.missing{background:#eef0f3;color:#616b75}td.not-run{')
+    (latest / 'index.html').write_text(document, encoding='utf-8')
+    (latest / 'evidence').mkdir(exist_ok=True)
+    for (platform, engine), (_, folder) in all_results.items():
+        destination = latest / 'evidence' / platform / engine
+        destination.mkdir(parents=True, exist_ok=True)
+        for pattern in ['results.json', '*.log', '*-console.txt']:
+            for source in folder.glob(pattern):
+                shutil.copyfile(source, destination / source.name)
+        if (folder / 'outputs').exists():
+            shutil.copytree(folder / 'outputs', destination / 'outputs', dirs_exist_ok=True)
     (output / 'index.html').write_text('<!doctype html><meta http-equiv="refresh" content="0;url=latest/"><a href="latest/">Latest NIDRA test report</a>', encoding='utf-8')
     return counts
 

@@ -1,6 +1,7 @@
 # Installed-artifact checks
 
-Every preview builds the wheel and Windows extractor, then executes them on the
+NIDRA builds its wheel and Windows extractor once per push, preview or release
+run, then calls the commit-pinned public reusable QA workflow to execute them on the
 platforms in `platforms.json`. The boundaries were checked against the official
 [runner image list](https://github.com/actions/runner-images) on 5 December 2026:
 Ubuntu 22.04/26.04, macOS 15 Intel/26 Apple Silicon, Windows Server 2022/2025,
@@ -20,9 +21,14 @@ not enough. Screenshots are saved after validation, and failures get screenshots
 and logs too. External browser requests are blocked, including while testing Help.
 
 The generated `latest/index.html` is the single report, with images beneath
-`latest/screenshots/`. A Markdown copy with linked images is committed to the private `results` branch,
-including previews with failing tests. The HTML version stays a private Actions artifact. No staging report is sent to the product
-website, TestPyPI or production PyPI.
+`latest/screenshots/`, peer checks under `latest/peers/`, and retained CSV/log
+evidence under `latest/evidence/`. Peer results are also included directly in the
+root README. Missing evidence or peer mismatches fail the workflow after its
+diagnostic report has been uploaded. Markdown, HTML, screenshots and retained
+evidence are committed to the caller repository: NIDRA `qa-results` for normal
+runs, or this repository's `results` for a standalone manual run. Failed runs
+publish diagnostics too. No report is sent to the product website, TestPyPI or
+production PyPI.
 
 ## Recordings and references
 
@@ -78,3 +84,117 @@ custom platform list to the renderer's `build` function. On Windows, also invoke
 the suite with `--installer PATH/TO/NIDRA_installer.exe` and a separate output
 directory. `NIDRA_NO_BROWSER=1` suppresses the launcher's automatic browser opening;
 `NIDRA_PORT` selects the local test port. Neither changes scoring behavior.
+
+## Compare saved screenshots locally
+
+`compare_screenshots.py` reads a downloaded report without changing its images:
+
+```bash
+python qa/compare_screenshots.py \
+  --input PATH/TO/REPORT/latest/screenshots \
+  --results PATH/TO/REPORT/latest/results.json \
+  --output .qa/screenshot-comparison/report
+```
+
+Open the generated `index.html` for the summary, all platform/build matrices,
+between-case matrices and highlighted difference images. `summary.md` is a short
+text version; `comparisons.json` contains every pair, image dimensions and hashes.
+Keep the downloaded image directory alongside the report: its image links are
+relative, and the script preserves the originals.
+
+Matching filenames are compared across all platforms/builds. Different test cases
+are also compared within each platform/build, with GUI and plot images kept
+separate. Between-case equality is not a pass condition: the models and recording
+lengths differ intentionally. Missing images declared in `results.json` are listed.
+
+Pixel identity means the same dimensions and exactly equal decoded RGBA pixels,
+including alpha. PNG metadata and compression do not affect that check. No
+cropping, tolerance, normalization or resizing is applied. For unequal sizes,
+percent changed uses the union of image footprints aligned at the top left;
+channel errors use only their overlap. Magenta marks differing pixels and orange
+marks unequal extents. Browser display scales the previews, not the comparison.
+
+Cross-platform fonts, rasterization, temporary paths, logs and timings can differ
+even when stages match. The script reports observations and does not change the
+cloud workflow or impose a screenshot pass/fail threshold.
+
+## Compare OS peers by console, presence and actual scoring output
+
+`compare_peers.py` implements the coarse cross-platform trial. It compares every
+matching case with every other OS/build, with no approved screenshot or majority
+reference. All downloaded input files remain unchanged:
+
+```bash
+python qa/compare_peers.py \
+  --artifacts PATH/TO/EXTRACTED/qa-results \
+  --screenshots PATH/TO/REPORT/latest/screenshots \
+  --output .qa/peer-comparison/report
+```
+
+The artifact directory contains `<platform>/<package-or-installer>/results.json`,
+scoring logs and, with the updated capture harness, `outputs/<case>/*.csv` and
+`<case>-console.txt`. The report has a compact table and all pairwise details.
+
+- Console logs must agree in message order, channels, recording filenames and
+  counts. Paths retain their final filename/directory; durations become `<TIME>`;
+  separators and blank lines are discarded. The explicit `NumExpr defaulting to
+  N threads.` line is ignored and recorded. Unknown messages, warnings, failures
+  and errors are retained. Expected success/channel messages are required even
+  if all peers have the same incomplete log.
+- The GUI's input/model/options areas, enabled Run button and dark console with
+  visible text are checked using broad region statistics. Corresponding region
+  mean-channel values may differ by 0.12 and brightness standard deviations by
+  0.15 on a 0–1 scale. This checks coarse presence, not every label or pixel.
+- Figures need visible content in all four existing plot bands; their region
+  averages are compared with the same generous limits. No traces are matched.
+- The captured DOM console text must agree with the corresponding backend log,
+  and then with other peers after the same normalization.
+- Raw CSVs require canonical probability columns and epoch indices, finite
+  normalized probabilities, stage/argmax consistency, equal epoch counts and
+  exactly equal stage labels between peers. Every probability cell must differ
+  by at most 0.00002 (0.002 percentage points), configurable with
+  `--probability-atol`. This initial tolerance exceeds the conservative pairwise
+  bound from the first run's saved reference errors; direct cloud CSV calibration
+  still needs a new run because that run discarded its raw CSVs.
+
+The first historical run lacks CSV/DOM captures. Any unavailable comparisons are
+shown grey, never passed. The updated `run_suite.py` retains both CSVs and console
+text before deleting temporary folders, including evidence from failed cases.
+Its capture was exercised locally through the installed wheel and real GUI.
+
+`validate_peer_checks.py` runs positive controls and deliberately damages copies of
+real Linux/Windows screenshots and logs. It also corrupts retained local numeric
+output. Erased controls/console, missing panels/messages, changed channels/counts,
+stage/probability changes, NaNs and truncation must be rejected; harmless original
+OS differences and tiny probability roundoff must pass. If both peers are equally
+blank/incomplete, presence and required-log-message checks must still reject them.
+The script writes its inputs/results beneath the requested local output folder.
+
+```bash
+python qa/validate_peer_checks.py \
+  --artifacts PATH/TO/EXTRACTED/qa-results \
+  --screenshots PATH/TO/REPORT/latest/screenshots \
+  --numeric-output PATH/TO/LOCAL/outputs/psg \
+  --output .qa/peer-comparison/fault-validation
+```
+
+The trial uses NumPy, Pillow and the Python standard library. No ML model, GPU or
+paid API is involved. The same comparison now runs automatically in the cloud report job. Historical
+local trials remain local unless explicitly published.
+
+
+## Automatic triggers and publishing
+
+NIDRA's `preview.yml` runs for branch pushes (excluding `qa-results`) and manual
+preview requests; `build.yml` runs for version tags. Both reuse this repository's
+`qa.yml` at an immutable commit and pass the same commit as `qa_ref` for checking
+out the test code. The built wheel/installer artifacts stay in the caller's run.
+No polling or cross-repository write token is involved.
+
+The called workflow publishes the report with the caller's `GITHUB_TOKEN` and
+`contents: write` permission. Before publication it saves the destination branch
+state (or absence), full previous files and exact update payload/patch in the
+`report-publication-audit` artifact and shows the update in the job summary.
+No force push is used. Release jobs depend on the complete QA workflow passing.
+A separate manual standalone workflow can build/test an exact public source ref
+and publish results here. Pushing QA infrastructure alone does not run the matrix.

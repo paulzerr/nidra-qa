@@ -3,6 +3,10 @@ name: Build Python package
 on:
   workflow_call:
     inputs:
+      source_sha:
+        description: Exact public paulzerr/nidra commit to build
+        required: true
+        type: string
       version:
         description: Optional development version for this build only
         required: false
@@ -15,8 +19,19 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: paulzerr/nidra
+          ref: ${{ inputs.source_sha }}
+          path: source
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -25,7 +40,7 @@ jobs:
         if: inputs.version != ''
         env:
           PACKAGE_VERSION: ${{ inputs.version }}
-        run: python tools/release_version.py set "$PACKAGE_VERSION"
+        run: python ../qa/plan_run.py --source . --set-version "$PACKAGE_VERSION"
 
       - name: Install build tooling
         run: python -m pip install --upgrade build twine
@@ -40,7 +55,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nidra-python-distributions
-          path: dist/*
+          path: source/dist/*
           if-no-files-found: error
           overwrite: true
           retention-days: 30

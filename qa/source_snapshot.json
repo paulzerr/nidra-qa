@@ -1,6 +1,7 @@
 {
   "upstream": "https://github.com/paulzerr/nidra",
   "base_commit": "7b5f44145e0154d3492b4b11e6f3163419ca6696",
-  "candidate": "Local v0.2.4 preparation plus installed-artifact QA; public upstream unchanged",
-  "repository_role": "Private candidate snapshot. Push candidate changes here to test; no package registry publication."
+  "candidate": "Historical application snapshot retained for context; CI builds the public source checkout.",
+  "repository_role": "Public reusable QA infrastructure. The root application snapshot is not the build input.",
+  "source_selection": "Caller commit and build artifacts for NIDRA runs; source_ref pinned by plan_run.py for manual standalone runs."
 }

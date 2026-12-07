@@ -3,6 +3,10 @@ name: Build Windows installer
 on:
   workflow_call:
     inputs:
+      source_sha:
+        description: Exact public paulzerr/nidra commit to build
+        required: true
+        type: string
       version:
         description: Optional development version for this build only
         required: false
@@ -19,22 +23,31 @@ jobs:
     defaults:
       run:
         shell: powershell
+        working-directory: source
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: paulzerr/nidra
+          ref: ${{ inputs.source_sha }}
+          path: source
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.9'
           cache: pip
           cache-dependency-path: |
-            pyproject.toml
-            setup.py
+            source/pyproject.toml
+            source/setup.py
 
       - name: Set preview version in CI checkout
         if: inputs.version != ''
         env:
           PACKAGE_VERSION: ${{ inputs.version }}
-        run: python tools/release_version.py set "$env:PACKAGE_VERSION"
+        run: python ../qa/plan_run.py --source . --set-version "$env:PACKAGE_VERSION"
 
       - name: Bundle pinned offline manual
         run: python build_support.py
@@ -49,9 +62,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            NIDRA/models
-            examples/test_data_zmax
-          key: ${{ runner.os }}-hf-data-v1
+            source/NIDRA/models
+            source/examples/test_data_zmax
+          key: ${{ runner.os }}-source-hf-data-v2
 
       - name: Ensure models and example data are present
         run: |
@@ -102,7 +115,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nidra-windows-installer
-          path: NIDRA_installer.exe
+          path: source/NIDRA_installer.exe
           if-no-files-found: error
           overwrite: true
           retention-days: 30

@@ -23,7 +23,7 @@ CASES = json.loads((HERE / 'cases.json').read_text())
 def initial(args):
     return {'platform': args.id, 'name': args.name, 'engine': 'installer' if args.installer else 'package',
             'version': args.version, 'commit': os.environ.get('QA_SOURCE_SHA') or os.environ.get('GITHUB_SHA', ''),
-            'qa_commit': os.environ.get('GITHUB_SHA', ''),
+            'qa_commit': os.environ.get('QA_INFRASTRUCTURE_SHA', os.environ.get('GITHUB_SHA', '')),
             'source_repository': os.environ.get('QA_SOURCE_REPOSITORY', ''),
             'os': platform.platform(), 'python': sys.version, 'cases': {},
             'run_url': os.environ.get('QA_RUN_URL', ''),

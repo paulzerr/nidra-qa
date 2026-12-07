@@ -2,31 +2,27 @@
 
 ## Verify a build before releasing
 
-Every push to `main` in the private QA repository runs **NIDRA Preview** automatically. You can also use
-**Actions → NIDRA Preview → Run workflow** and select a branch. `base_version`
-optionally selects the intended next version without changing the repository.
+Use **Actions → NIDRA Preview → Run workflow** to build review artifacts without
+publishing to TestPyPI or production PyPI. The optional `base_version` input
+selects a development version without changing repository metadata.
 
-Each run assigns a unique development version, builds the Windows extractor and
-Python wheel/source distribution, and tests the installed artifacts. It does not
-publish to either TestPyPI or production PyPI, create a release, or push a tag.
-Only the official `vX.Y.Z` tag workflow publishes production packages using
-Trusted Publishing.
+Branch pushes and manual previews run the full seven-platform matrix immediately,
+using the commit-pinned public `paulzerr/nidra-qa` reusable workflow and the wheel
+and installer built by this same run. No TestPyPI upload is performed. View the
+[report and screenshots](https://github.com/paulzerr/nidra/tree/qa-results) without
+downloading artifacts. The initial copy is the historical successful run; a new
+run publishes its own exact source SHA and results.
 
-Tests cover the oldest/current hosted Ubuntu and macOS images, Windows Server
-2022/2025, and Windows 11 ARM64 running the x64 build under emulation. Windows
-checks execute the actual extractor and frozen application, not a second source
-checkout. Native installer-dialog clicking is not covered; no interactive
-self-hosted desktop is configured.
+The report includes installed wheel/Windows extractor results, normalized console
+logs, GUI/console/figure presence, displayed console text and direct stage and
+probability CSV comparisons across OS peers. Missing evidence or a mismatch fails
+QA, while the diagnostic report is still published. Logs, CSVs and screenshots
+are public. A source push does not bump the version or publish a release.
 
-The automated report is committed to this private repository's `results` branch.
-Open that branch on GitHub to view its README and screenshots without downloading. It contains a compact color-coded table and clickable GUI/plot
-screenshots. Failed and missing jobs are shown too. Raw results are retained as
-Actions artifacts for seven days; source fixture artifacts expire after one day.
-The current report stays browsable without downloading anything.
-
-For exact cases, data provenance, numerical thresholds and local commands, see
-[`qa/README.md`](../qa/README.md). Use **Run workflow** again or **Re-run all jobs**
-for a new preview version. Rerunning failed jobs reuses successful build artifacts.
+Version tags run the same QA on the final-version artifacts. GitHub release and
+production PyPI publication wait for QA to pass. Update the QA commit pins in both
+`preview.yml` and `build.yml` when adopting a new QA infrastructure revision.
+There is no hourly watcher or stored cross-repository credential.
 
 ## Maintain the manual
 
