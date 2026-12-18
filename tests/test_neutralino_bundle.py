@@ -1,5 +1,6 @@
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -38,7 +39,8 @@ class NeutralinoBundleTests(unittest.TestCase):
         with patch.object(build_support, 'urlopen', side_effect=AssertionError('offline')):
             self.assertEqual(build_support.ensure_neutralino(self.root), self.destination)
         self.assertEqual((self.destination / self.binary).read_bytes(), b'runtime')
-        self.assertTrue((self.destination / self.binary).stat().st_mode & 0o111)
+        if os.name != 'nt':
+            self.assertTrue((self.destination / self.binary).stat().st_mode & 0o111)
 
     def test_modified_binary_is_replaced(self) -> None:
         self.bundle(self.archive)

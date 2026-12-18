@@ -6,9 +6,10 @@ import sys
 from flask import request
 from NIDRA.nidra_gui import launcher
 
-assert os.environ['DISPLAY'] == os.environ['QA_VIRTUAL_DISPLAY']
-assert not os.environ.get('WAYLAND_DISPLAY')
-assert os.environ.get('DBUS_SESSION_BUS_ADDRESS')
+if sys.platform.startswith('linux'):
+    assert os.environ['DISPLAY'] == os.environ['QA_VIRTUAL_DISPLAY']
+    assert not os.environ.get('WAYLAND_DISPLAY')
+    assert os.environ.get('DBUS_SESSION_BUS_ADDRESS')
 commands = queue.Queue()
 answers = {}
 app = launcher.nidra_app.app
@@ -44,7 +45,7 @@ def runtime():
     import importlib.metadata as metadata
     import site
     return {'module': launcher.__file__, 'python': sys.version,
-            'display': os.environ['DISPLAY'], 'user_site': site.ENABLE_USER_SITE,
+            'display': os.environ.get('DISPLAY'), 'user_site': site.ENABLE_USER_SITE,
             'packages': {d.metadata['Name'].lower().replace('_', '-'): d.version
                          for d in metadata.distributions()}}
 

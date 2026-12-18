@@ -38,9 +38,9 @@ class GuiLauncherTests(unittest.TestCase):
                                 patch.object(launcher, '__file__', str(root / 'launcher.py')):
                             if frozen:
                                 with patch.object(launcher.sys, '_MEIPASS', str(runtime.parent), create=True):
-                                    self.assertEqual(launcher.neutralino_binary(), binary)
+                                    self.assertEqual(launcher.neutralino_binary().resolve(), binary.resolve())
                             else:
-                                self.assertEqual(launcher.neutralino_binary(), binary)
+                                self.assertEqual(launcher.neutralino_binary().resolve(), binary.resolve())
 
     def test_runtime_failure_is_reported(self) -> None:
         process = Mock()

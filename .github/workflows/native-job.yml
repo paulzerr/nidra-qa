@@ -1,0 +1,81 @@
+name: Test one installed native environment
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      python:
+        required: true
+        type: string
+      method:
+        required: true
+        type: string
+      label:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      PYTHONNOUSERSITE: '1'
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      MPLBACKEND: Agg
+      QA_LABEL: ${{ inputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: inputs.method != 'conda'
+        with:
+          python-version: ${{ inputs.python }}
+      - uses: conda-incubator/setup-miniconda@v3
+        if: inputs.method == 'conda'
+        with:
+          python-version: ${{ inputs.python }}
+          miniconda-version: latest
+          activate-environment: nidra-test
+          auto-activate-base: false
+      - uses: astral-sh/setup-uv@v6
+        if: inputs.method == 'uv'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-inputs
+          path: .
+      - name: Record environment before installation
+        run: |
+          mkdir -p .qa/native-result
+          python -c "import json,sys,platform; from pathlib import Path; Path('.qa/native-result/environment.json').write_text(json.dumps({'python':sys.version,'executable':sys.executable,'platform':platform.platform(),'method':'${{ inputs.method }}','runner':'${{ inputs.runner }}','commit':'${{ github.sha }}'},indent=2))"
+      - name: Install wheel and test dependencies with pip
+        if: inputs.method != 'uv'
+        run: python -m pip install dist/*.whl edfio Pillow pyautogui
+      - name: Install wheel and test dependencies with uv
+        if: inputs.method == 'uv'
+        run: uv pip install --python "$(python -c 'import sys; print(sys.executable)')" dist/*.whl edfio Pillow pyautogui
+      - name: Record resolved packages and verify inputs
+        run: |
+          python -m pip freeze > .qa/native-result/packages.txt
+          python qa/prepare_assets.py --verify-only --cache .qa/cache
+      - name: Score references and exercise actual Neutralino GUI
+        run: python experiments/python-compatibility/extended.py --cache .qa/cache --output .qa/native-result
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-results-${{ inputs.label }}
+          path: .qa/native-result
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

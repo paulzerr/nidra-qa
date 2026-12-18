@@ -1,0 +1,91 @@
+name: Native Windows and macOS compatibility
+
+on:
+  push:
+    branches: [experiment/python-310-315]
+    paths:
+      - '.github/workflows/native-*.yml'
+      - 'experiments/python-compatibility/**.py'
+      - 'tests/**'
+      - 'NIDRA/**'
+      - 'setup.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install build numpy==2.1.3 mne==1.11.0 edfio==0.4.3
+      - run: python -m build --wheel
+      - uses: actions/cache@v4
+        with:
+          path: .qa/cache
+          key: qa-assets-v1-${{ hashFiles('qa/assets.json', 'qa/prepare_assets.py') }}
+      - run: python qa/prepare_assets.py --cache .qa/cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-inputs
+          path: |
+            dist/*.whl
+            .qa/cache/models
+            .qa/cache/fixtures
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-first:
+    needs: prepare
+    uses: ./.github/workflows/native-job.yml
+    with:
+      runner: windows-2025
+      python: '3.11'
+      method: pip
+      label: windows-first
+
+  matrix:
+    needs: windows-first
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-26]
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        method: [pip, uv, conda]
+    uses: ./.github/workflows/native-job.yml
+    with:
+      runner: ${{ matrix.runner }}
+      python: ${{ matrix.python }}
+      method: ${{ matrix.method }}
+      label: ${{ matrix.runner }}-${{ matrix.method }}-${{ matrix.python }}
+
+  report:
+    needs: [windows-first, matrix]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy Pillow
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-results-*
+          path: .qa/native-results
+      - run: python experiments/python-compatibility/summarize_hosted.py --root .qa/native-results --output .qa/native-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-report
+          path: .qa/native-report
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
