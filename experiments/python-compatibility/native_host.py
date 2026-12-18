@@ -12,6 +12,7 @@ if sys.platform.startswith('linux'):
     assert os.environ.get('DBUS_SESSION_BUS_ADDRESS')
 commands = queue.Queue()
 answers = {}
+driver_state = {'polls': 0, 'answers': 0}
 app = launcher.nidra_app.app
 opened = []
 if os.environ.get('QA_CAPTURE_OS_OPEN') == '1':
@@ -42,6 +43,7 @@ def command():
 
 @app.get('/__qa/next')
 def next_command():
+    driver_state['polls'] += 1
     try:
         return commands.get_nowait()
     except queue.Empty:
@@ -50,6 +52,8 @@ def next_command():
 
 @app.post('/__qa/answer')
 def answer():
+    driver_state['answers'] += 1
+    driver_state['last_answer'] = request.json['id']
     answers[request.json['id']] = request.json
     return {'ok': True}
 
@@ -57,6 +61,11 @@ def answer():
 @app.get('/__qa/answer/<identifier>')
 def get_answer(identifier):
     return answers.pop(identifier, {'pending': True})
+
+
+@app.get('/__qa/diagnostics')
+def diagnostics():
+    return {**driver_state, 'queued': commands.qsize()}
 
 
 @app.get('/__qa/runtime')
@@ -76,6 +85,7 @@ def inject_driver(response):
 window.qaErrors = [];
 window.qaAlerts = [];
 window.qaResponses = [];
+window.qaTransportErrors = [];
 window.alert = message => qaAlerts.push(String(message));
 window.addEventListener('error', event => qaErrors.push(event.message));
 window.addEventListener('unhandledrejection', event => qaErrors.push(String(event.reason)));
@@ -91,6 +101,7 @@ window.fetch = async (...args) => {
 Neutralino.events.on('ready', async () => {
     window.qaReady = true;
     while (true) {
+      try {
         const command = await (await qaFetch('/__qa/next')).json();
         if (command.id) {
             let result;
@@ -103,6 +114,9 @@ Neutralino.events.on('ready', async () => {
             await qaFetch('/__qa/answer', {method:'POST', headers:{'Content-Type':'application/json'},
                 body:JSON.stringify(result)});
         }
+      } catch (error) {
+        qaTransportErrors.push(String(error));
+      }
         await new Promise(resolve => setTimeout(resolve, 50));
     }
 });

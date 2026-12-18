@@ -40,7 +40,8 @@ class NativePage:
                 assert 'error' not in result, result
                 return result.get('value')
             time.sleep(.1)
-        raise TimeoutError('Native JavaScript command timed out: ' + code[:180])
+        raise TimeoutError('Native JavaScript command timed out: ' + code[:180] +
+                           '; driver=' + json.dumps(self.request('/__qa/diagnostics')))
 
     def wait(self, expression, timeout=30):
         deadline = time.monotonic() + timeout
@@ -99,6 +100,8 @@ def main(args):
         results['checks'][name]['seconds'] = round(time.monotonic() - started, 2)
         save()
         print(sys.version.split()[0], name, results['checks'][name]['status'], flush=True)
+        if 'Native JavaScript command timed out:' in results['checks'][name].get('reason', ''):
+            raise RuntimeError('Native test driver connection lost; remaining dependent GUI checks cannot run')
 
     from appdirs import user_data_dir
     data_home = Path(user_data_dir())
@@ -459,7 +462,7 @@ return box.width>0 && box.height>0 && box.left>=0 && box.top>=0 && box.right<=in
 
 
 def assert_no_errors(page):
-    value = page.evaluate('return {errors:qaErrors, alerts:qaAlerts};')
+    value = page.evaluate('return {errors:qaErrors, alerts:qaAlerts, driverTransportErrors:qaTransportErrors};')
     assert not value['errors'] and not value['alerts'], value
     return value
 
