@@ -122,6 +122,8 @@ def main(args):
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     env = dict(os.environ, NIDRA_PORT=str(port))
+    if hosted:
+        env['QA_CAPTURE_OS_OPEN'] = '1'
     env.pop('NIDRA_NO_BROWSER', None)
     env.pop('NIDRA_BROWSER', None)
     log = (args.output / 'application.log').open('w')
@@ -139,6 +141,15 @@ def main(args):
             return native_desktop.screenshot(args.output / (name + '.png'))
         subprocess.run(['/usr/bin/import', '-window', 'root', str(args.output / (name + '.png'))],
                        check=True, timeout=15)
+
+    def wait_path(selector, expected):
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            value = page.evaluate('return document.querySelector(' + json.dumps(selector) + ').value;')
+            if value and Path(value).exists() and Path(value).samefile(expected):
+                return value
+            time.sleep(.2)
+        raise AssertionError(f'{selector}: expected path {expected}, received {value!r}')
 
     def configure(case, output, source=None, plot=True, probabilities=True):
         page.wait("!document.querySelector('#run-btn').disabled && document.querySelector('#run-btn').dataset.isRunning !== 'true'")
@@ -248,7 +259,9 @@ document.querySelector('.modal-backdrop button').click();
                     assert page.evaluate('return document.querySelector("#input-dir").value;') == previous
                     return {'cancelled': True}
                 target = '#output-dir' if selector == '#browse-output-btn' else '#input-dir'
-                page.wait('document.querySelector(' + json.dumps(target) + ').value === ' + json.dumps(str(selected)))
+                wait_path(target, selected)
+                if selector != '#browse-output-btn':
+                    assert page.evaluate('return window.scoringMode;') == ('subdirs' if folder else 'single_file')
                 return {'selected': str(selected)}
             title = 'Select a folder' if folder else 'Select an input file'
             deadline = time.monotonic() + 15
@@ -294,8 +307,8 @@ document.querySelector('.modal-backdrop button').click();
             page.click('#show-example-btn')
             page.wait("qaResponses.some(r => r.path === '/show-example')")
             # The real example handler selects the folder and clicks Run itself.
-            page.wait('document.querySelector("#output-dir").value === ' + json.dumps(str(output)))
             output.mkdir(parents=True, exist_ok=True)
+            wait_path('#output-dir', output)
             finish(offset, output)
             metrics, _ = verify_case(case, output, args.cache)
             shutil.copytree(output, args.output / 'outputs/demo-button', dirs_exist_ok=True)
@@ -338,14 +351,18 @@ document.querySelector('.modal-backdrop button').click();
                 page.evaluate('window.qaOpened = []; Neutralino.os.open = async target => { qaOpened.push(target); };')
                 page.click('#help-btn')
                 page.click('#open-recent-btn')
-                opened = page.wait('qaOpened.length >= 2 && qaOpened')
+                opened = page.wait('qaOpened.length >= 1 && qaOpened')
                 assert page.url + '/docs/manual.html' in opened, opened
-                assert any('statistics-option' in target for target in opened), opened
+                response = page.wait("qaResponses.find(r => r.path === '/open-recent-results')")
+                assert response['status'] == 200, response
+                backend_opened = page.request('/__qa/opened')['targets']
+                assert any('statistics-option' in target for target in backend_opened), backend_opened
                 with urlopen(page.url + '/docs/manual.html') as response:
                     assert b'NIDRA' in response.read()
                 with urlopen(page.url + '/docs/style.css') as response:
                     assert response.status == 200 and response.read()
-                return {'captured_os_open_targets': opened, 'os_open_intercepted': True}
+                return {'frontend_os_open_targets': opened, 'backend_os_open_targets': backend_opened,
+                        'os_open_intercepted': True}
             capture = Path(os.environ['QA_OPEN_CAPTURE'])
             offset = len(capture.read_text().splitlines()) if capture.exists() else 0
             page.click('#help-btn')

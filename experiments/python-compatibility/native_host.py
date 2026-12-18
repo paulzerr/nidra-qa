@@ -13,6 +13,25 @@ if sys.platform.startswith('linux'):
 commands = queue.Queue()
 answers = {}
 app = launcher.nidra_app.app
+opened = []
+if os.environ.get('QA_CAPTURE_OS_OPEN') == '1':
+    if sys.platform == 'win32':
+        launcher.nidra_app.os.startfile = lambda path: opened.append(str(path))
+    elif sys.platform == 'darwin':
+        original_run = launcher.nidra_app.subprocess.run
+
+        def capture_open(arguments, *args, **kwargs):
+            if arguments[0] == 'open':
+                opened.append(str(arguments[1]))
+                return launcher.subprocess.CompletedProcess(arguments, 0)
+            return original_run(arguments, *args, **kwargs)
+
+        launcher.nidra_app.subprocess.run = capture_open
+
+
+@app.get('/__qa/opened')
+def opened_targets():
+    return {'targets': opened}
 
 
 @app.post('/__qa/command')

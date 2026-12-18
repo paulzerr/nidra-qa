@@ -54,7 +54,8 @@ def picker(path, folder=False, cancel=False):
         pyautogui.hotkey('command', 'shift', 'g')
         time.sleep(.5)
     else:
-        pyautogui.hotkey('ctrl', 'l')
+        pyautogui.hotkey('alt', 'd' if folder else 'n')
+        pyautogui.hotkey('ctrl', 'a')
     pyautogui.write(str(path), interval=.001)
     pyautogui.press('enter')
     time.sleep(1)
