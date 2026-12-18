@@ -60,7 +60,11 @@ def picker(path, folder=False, cancel=False):
     pyautogui.press('enter')
     time.sleep(1)
     if folder and sys.platform == 'win32':
-        pyautogui.hotkey('alt', 's')
+        user32 = ctypes.windll.user32
+        user32.GetDlgItem.restype = ctypes.c_void_p
+        button = user32.GetDlgItem(handle, 1)
+        assert button, 'Select Folder button not found'
+        assert user32.PostMessageW(ctypes.c_void_p(button), 0x00F5, 0, 0)
         time.sleep(.5)
     elif sys.platform == 'darwin':
         pyautogui.press('enter')
