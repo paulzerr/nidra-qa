@@ -37,13 +37,50 @@ def windows_window(title):
     return ctypes.c_void_p(found[0])
 
 
+def dismiss_network_prompt():
+    if sys.platform != 'darwin':
+        return {'not_applicable': True}
+    result = apple('''tell application "System Events"
+repeat with p in (application processes whose visible is true)
+  repeat with w in windows of p
+    try
+      set elements to entire contents of w
+      set promptText to ""
+      repeat with itemRef in elements
+        if class of itemRef is static text then set promptText to promptText & (value of itemRef as text)
+      end repeat
+      if promptText contains "local networks" then
+        repeat with itemRef in elements
+          if class of itemRef is button and name of itemRef starts with "Don" then
+            click itemRef
+            return "Denied local-network discovery prompt"
+          end if
+        end repeat
+      end if
+    end try
+  end repeat
+end repeat
+return "No local-network prompt"
+end tell''')
+    return {'prompt_action': result}
+
+
 def picker(path, folder=False, cancel=False):
     time.sleep(2)
     if sys.platform == 'win32':
         title = 'Select a folder' if folder else 'Select an input file'
-        handle = windows_window(title)
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                handle = windows_window(title)
+                break
+            except AssertionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.2)
         ctypes.windll.user32.SetForegroundWindow(handle)
     else:
+        dismiss_network_prompt()
         title = apple('tell application "System Events" to tell (' + mac_process() + ') to get name of front window')
         assert title, 'Native picker window not found'
     if cancel:

@@ -238,6 +238,8 @@ document.querySelector('.modal-backdrop button').click();
             assert page.wait('window.qaReady && document.querySelector("#console").innerText.includes("Welcome to NIDRA")')
             value = page.evaluate('return {neutralino:NL_VERSION, client:NL_CVERSION, userAgent:navigator.userAgent, width:innerWidth, height:innerHeight};')
             assert value['neutralino'] == '6.4.0'
+            if hosted:
+                value['network_prompt'] = native_desktop.dismiss_network_prompt()
             screenshot('startup')
             return value
         check('native-startup', startup)

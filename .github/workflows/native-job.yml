@@ -39,6 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
+        id: python
         if: inputs.method != 'conda'
         with:
           python-version: ${{ inputs.python }}
@@ -52,6 +53,16 @@ jobs:
           auto-activate-base: false
       - uses: astral-sh/setup-uv@v6
         if: inputs.method == 'uv'
+      - name: Pin the exact environment interpreter across login shells
+        env:
+          SETUP_PYTHON_PATH: ${{ steps.python.outputs.python-path }}
+        run: |
+          if [[ '${{ inputs.method }}' == conda ]]; then
+            native_python=$(python -c 'import sys; print(sys.executable)')
+          else
+            native_python="$SETUP_PYTHON_PATH"
+          fi
+          printf 'QA_PYTHON=%s\n' "$native_python" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           name: native-inputs
@@ -59,20 +70,20 @@ jobs:
       - name: Record environment before installation
         run: |
           mkdir -p .qa/native-result
-          python -c "import json,sys,platform; from pathlib import Path; Path('.qa/native-result/environment.json').write_text(json.dumps({'python':sys.version,'executable':sys.executable,'platform':platform.platform(),'method':'${{ inputs.method }}','runner':'${{ inputs.runner }}','commit':'${{ github.sha }}'},indent=2))"
-          python -c "import sys; assert '.'.join(map(str,sys.version_info[:2])) == '${{ inputs.python }}', sys.version; assert '${{ inputs.method }}' != 'conda' or 'nidra-test' in sys.prefix, sys.prefix"
+          "$QA_PYTHON" -c "import json,sys,platform; from pathlib import Path; Path('.qa/native-result/environment.json').write_text(json.dumps({'python':sys.version,'executable':sys.executable,'platform':platform.platform(),'method':'${{ inputs.method }}','runner':'${{ inputs.runner }}','commit':'${{ github.sha }}'},indent=2))"
+          "$QA_PYTHON" -c "import sys; assert '.'.join(map(str,sys.version_info[:2])) == '${{ inputs.python }}', sys.version; assert '${{ inputs.method }}' != 'conda' or 'nidra-test' in sys.prefix, sys.prefix"
       - name: Install wheel and test dependencies with pip
         if: inputs.method != 'uv'
-        run: python -m pip install dist/*.whl edfio Pillow pyautogui
+        run: '"$QA_PYTHON" -m pip install dist/*.whl edfio Pillow pyautogui'
       - name: Install wheel and test dependencies with uv
         if: inputs.method == 'uv'
-        run: uv pip install --python "$(python -c 'import sys; print(sys.executable)')" dist/*.whl edfio Pillow pyautogui
+        run: uv pip install --python "$QA_PYTHON" dist/*.whl edfio Pillow pyautogui
       - name: Record resolved packages and verify inputs
         run: |
-          python -m pip freeze > .qa/native-result/packages.txt
-          python qa/prepare_assets.py --verify-only --cache .qa/cache
+          "$QA_PYTHON" -m pip freeze > .qa/native-result/packages.txt
+          "$QA_PYTHON" qa/prepare_assets.py --verify-only --cache .qa/cache
       - name: Score references and exercise actual Neutralino GUI
-        run: python experiments/python-compatibility/extended.py --cache .qa/cache --output .qa/native-result
+        run: '"$QA_PYTHON" experiments/python-compatibility/extended.py --cache .qa/cache --output .qa/native-result'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

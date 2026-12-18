@@ -65,6 +65,8 @@ class GuiLauncherTests(unittest.TestCase):
         self.assertEqual(process.wait.call_count, 3)
 
     def test_default_browser_headless_and_failed_launch_cleanup(self) -> None:
+        from matplotlib import font_manager
+
         cases = [({}, False, False), ({'NIDRA_BROWSER': '1'}, True, False),
                  ({'NIDRA_NO_BROWSER': '1', 'NIDRA_BROWSER': '1'}, False, True)]
         for env, browser, headless in cases:
@@ -72,7 +74,7 @@ class GuiLauncherTests(unittest.TestCase):
                 with self.subTest(env=env, fail=fail), \
                         patch.dict(os.environ, {'NIDRA_PORT': '5001', **env}, clear=True), \
                         patch.object(launcher.multiprocessing, 'set_start_method'), \
-                        patch('matplotlib.font_manager.FontManager'), \
+                        patch.object(font_manager, 'FontManager'), \
                         patch.object(launcher, 'ServerWrapper') as server_class, \
                         patch.object(launcher, 'run_neutralino') as window, \
                         patch.object(launcher.webbrowser, 'open') as open_browser:

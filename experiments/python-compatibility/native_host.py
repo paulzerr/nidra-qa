@@ -13,6 +13,7 @@ if sys.platform.startswith('linux'):
 commands = queue.Queue()
 answers = {}
 driver_state = {'polls': 0, 'answers': 0}
+active_command = None
 app = launcher.nidra_app.app
 opened = []
 if os.environ.get('QA_CAPTURE_OS_OPEN') == '1':
@@ -43,18 +44,25 @@ def command():
 
 @app.get('/__qa/next')
 def next_command():
+    global active_command
     driver_state['polls'] += 1
+    if active_command:
+        return active_command
     try:
-        return commands.get_nowait()
+        active_command = commands.get_nowait()
+        return active_command
     except queue.Empty:
         return {'idle': True}
 
 
 @app.post('/__qa/answer')
 def answer():
+    global active_command
     driver_state['answers'] += 1
     driver_state['last_answer'] = request.json['id']
     answers[request.json['id']] = request.json
+    if active_command and active_command['id'] == request.json['id']:
+        active_command = None
     return {'ok': True}
 
 
@@ -100,9 +108,11 @@ window.fetch = async (...args) => {
 };
 Neutralino.events.on('ready', async () => {
     window.qaReady = true;
+    let pendingAnswer = null;
     while (true) {
       try {
-        const command = await (await qaFetch('/__qa/next')).json();
+       if (!pendingAnswer) {
+        const command = await (await qaFetch('/__qa/next', {signal:AbortSignal.timeout(5000)})).json();
         if (command.id) {
             let result;
             try {
@@ -111,9 +121,14 @@ Neutralino.events.on('ready', async () => {
             } catch (error) {
                 result = {id:command.id, error:String(error), stack:error.stack};
             }
-            await qaFetch('/__qa/answer', {method:'POST', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify(result)});
+            pendingAnswer = result;
         }
+       }
+       if (pendingAnswer) {
+         await qaFetch('/__qa/answer', {method:'POST', headers:{'Content-Type':'application/json'},
+             signal:AbortSignal.timeout(5000), body:JSON.stringify(pendingAnswer)});
+         pendingAnswer = null;
+       }
       } catch (error) {
         qaTransportErrors.push(String(error));
       }
