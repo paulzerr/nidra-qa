@@ -17,6 +17,9 @@ The controller stops each test using SIGINT after collecting the evidence.
 
 This does not establish scoring correctness or Windows/macOS compatibility.
 
+The [extended Ubuntu follow-up](EXTENDED.md) tests actual scoring, numerical
+comparisons and native GUI functions for Python 3.10–3.14 on invisible displays.
+
 ## Installation variants
 
 - Standard `venv` + pip, using isolated environments created from available local
